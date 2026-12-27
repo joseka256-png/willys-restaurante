@@ -35,7 +35,7 @@
   .btn.big{padding:16px 26px;font-size:1.1rem;width:100%}
   .msg{font-size:.9rem;font-weight:600;margin-top:10px;min-height:1.2em}
   .msg.err{color:var(--rojo)}.msg.ok{color:var(--verde)}
-  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
   .tab{padding:9px 18px;border-radius:50px;border:1.5px solid var(--borde);background:#fff;font-family:inherit;font-weight:600;cursor:pointer}
   .tab.active{background:var(--negro);color:#fff;border-color:var(--negro)}
   .cliente{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
@@ -110,6 +110,8 @@
     <div class="tabs">
       <button class="tab active" data-v="caja">Caja</button>
       <button class="tab" data-v="reporte">Clientes y reporte</button>
+      <button class="tab" data-v="pedidos">Envíos <b id="pedCuenta"></b></button>
+      <button class="tab" data-v="cuentas">Cuentas</button>
     </div>
 
     <!-- CAJA -->
@@ -159,6 +161,10 @@
         </div>
       </div>
     </div>
+
+    <!-- ENVÍOS Y CUENTAS (caja-pedidos.js) -->
+    <div id="pPedidos" class="hidden"></div>
+    <div id="pCuentas" class="hidden"></div>
 
     <!-- REPORTE -->
     <div id="pReporte" class="hidden">
@@ -261,13 +267,14 @@ $("lPass").addEventListener("keydown", e => { if (e.key === "Enter") $("btnLogin
 $("btnLogout").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async user => {
-  if (!user) { staff = null; mostrar(false); return; }
+  if (!user) { if (staff) location.reload(); staff = null; mostrar(false); return; }
   try {
     const s = await getDoc(doc(db, "staff", user.uid));
     if (!s.exists()) throw new Error("no-staff");
     staff = { uid: user.uid, email: user.email, nombre: s.data().nombre || user.email };
     $("whoName").textContent = staff.nombre;
     mostrar(true); $("bTel").focus();
+    import("./caja-pedidos.js?v=1").then(m => m.iniciar({ staff, confirmar, toast, LEALTAD })).catch(() => {});
   } catch (e) {
     await signOut(auth);
     msg($("lMsg"), "Este usuario no está autorizado como personal de Willy's.");
@@ -285,6 +292,8 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
   $("pCaja").classList.toggle("hidden", t.dataset.v !== "caja");
   $("pReporte").classList.toggle("hidden", t.dataset.v !== "reporte");
+  $("pPedidos").classList.toggle("hidden", t.dataset.v !== "pedidos");
+  $("pCuentas").classList.toggle("hidden", t.dataset.v !== "cuentas");
   if (t.dataset.v === "reporte") { cargarReporte(); pintarRespaldo(); }
 });
 

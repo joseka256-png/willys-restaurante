@@ -4,7 +4,9 @@ let A = null;
 try { A = await import("./envios-activos.js?t=" + Date.now()); } catch (e) {}
 const E = A?.ENVIOS, pide = window.ENVIO_PRUEBA || new URLSearchParams(location.search).get("envio") === "prueba";
 const modo = A?.MODO === "encendido" ? "encendido" : A?.MODO === "prueba" && pide ? "prueba" : "apagado";
-if (modo !== "apagado" && E) iniciar();
+if (modo !== "apagado" && E) {
+  iniciar();
+}
 
 function iniciar() {
   const prueba = modo === "prueba", CLAVE = "willys_carrito";
@@ -67,6 +69,7 @@ function iniciar() {
   #pedMsg{font-size:.9rem;font-weight:600;min-height:1.4em;margin-bottom:8px}
   .ped-prueba{border:2px dashed var(--naranja);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:.82rem}.ped-prueba .ped-b{padding:6px 10px;margin:6px 4px 0 0;font-size:.8rem}
   .ped-ok{width:100%;justify-content:center;background:#1f8f4d}.ped-ok:hover{background:#187540}
+  .ped-ult{position:fixed;left:50%;top:98px;transform:translateX(-50%);z-index:49;background:var(--negro);color:#fff;font-weight:600;font-size:.9rem;padding:10px 18px;border-radius:50px;white-space:nowrap}
   .ped [hidden]{display:none!important}
   </style>`);
   document.body.insertAdjacentHTML("beforeend", `
@@ -88,9 +91,9 @@ function iniciar() {
         <div class="ped-c"><label for="pedTel">Tu teléfono</label><input id="pedTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="14" placeholder="Ej: 8888-8888"></div>
         <div class="ped-c"><label for="pedDir">Dirección exacta</label><textarea id="pedDir" autocomplete="street-address" maxlength="300" placeholder="Barrio, señas, color de la casa o portón…"></textarea></div>
         <div class="ped-c"><button class="ped-b" id="pedUb">📍 Compartir mi ubicación</button><p class="ped-est" id="pedUbM" role="status"></p></div>
-        <div class="ped-caja"><b>Pago por SINPE Móvil</b><p>${E.sinpe ? `Al <b>${esc(E.sinpe.numero)}</b>, a nombre de <b>${esc(E.sinpe.titular)}</b>. Revisá el nombre antes de enviar el dinero.` : "Willy's te confirma por WhatsApp el total y el número de SINPE. <b>Pagá solo después de que te confirmen.</b>"}</p><p style="margin-top:6px">Empezamos a cocinar cuando el pago entra. El tiempo de entrega te lo confirman en el chat.</p></div>
+        <div class="ped-caja"><b>Pago por SINPE Móvil</b><p>${E.sinpe ? `Al <b style="font-size:1.15rem">${esc(E.sinpe.numero)}</b>${E.sinpe.titular ? `, a nombre de <b>${esc(E.sinpe.titular)}</b>. Revisá el nombre antes de enviar el dinero.` : ". Antes de enviar el dinero, preguntá en el chat a nombre de quién está."}` : "Willy's te confirma por WhatsApp el total y el número de SINPE. <b>Pagá solo después de que te confirmen.</b>"}</p><p style="margin-top:6px">Empezamos a cocinar cuando el pago entra. El tiempo de entrega te lo confirman en el chat.</p></div>
         <div class="ped-caja"><b>Condiciones del envío</b><p>Entregamos hasta ${E.radioKm} km, con un costo de ${col(E.costo)}. El pedido se paga por adelantado y debe haber alguien para recibir. Si no hay nadie, te llamamos y esperamos 10 minutos. Después podés retirarlo en el local durante la hora siguiente, siempre antes del cierre. Por ser comida preparada, no devolvemos el dinero si no hubo quien recibiera. Si el error es nuestro, repetimos el pedido o te devolvemos el dinero.</p></div>
-        <label class="acepto"><input type="checkbox" id="pedOk"> <span>Leí y acepto el costo y las condiciones del envío.</span></label>
+        <label class="acepto"><input type="checkbox" id="pedOk"> <span>Acepto el costo y las condiciones del envío, y que Willy's guarde mi nombre, teléfono y dirección para entregar este pedido. Solo los ven la caja y el mensajero que lo lleva.</span></label>
       </div>
       <div id="pedMsg" role="alert"></div>
       <a class="btn ped-ok" id="pedIr" href="#" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>
@@ -98,6 +101,15 @@ function iniciar() {
   </aside>`);
 
   const $ = id => document.getElementById(id);
+  // Módulo de mensajeros: se activa solo cuando las reglas nuevas están publicadas
+  let P = null, idPed = "", codPed = "";
+  if (E.mensajeros) import("./pedidos.js?v=1").then(async m => { if (await m.moduloListo()) { P = m; idPed = P.nuevoId(); codPed = P.nuevoCodigo(); enlace(); verUltimo(); } }).catch(() => {});
+  const urlPed = id => new URL("pedido.html?id=" + id, location.href).href;
+  function verUltimo() {
+    let u = null; try { u = JSON.parse(localStorage.getItem("willys_pedido")); } catch (e) {}
+    $("pedUlt")?.remove();
+    if (u && Date.now() - u.t < 6 * 3600000) document.body.insertAdjacentHTML("beforeend", `<a class="ped-ult" id="pedUlt" href="${urlPed(u.id)}">🛵 Ver mi pedido en curso</a>`);
+  }
   let car = [], conEnvio = false, km = null, mapa = "", cerrado = false, simCerrado = false;
   try { car = (JSON.parse(localStorage.getItem(CLAVE)) || []).filter(i => i && i.nombre && i.precio > 0 && i.cant > 0); } catch (e) {}
   const comida = () => car.reduce((s, i) => s + i.precio * i.cant, 0);
@@ -119,7 +131,7 @@ function iniciar() {
       ? `Hola Willy's, quiero un pedido con *ENVÍO A DOMICILIO*:\n\n*A nombre de:* ${$("pedNom").value.trim()}\n*Teléfono:* ${$("pedTel").value.trim()}\n*Dirección:* ${$("pedDir").value.trim()}\n*Ubicación:* ${mapa ? `${mapa} (aprox. ${coma(km)} km)` : "no la compartí; por favor confirmen si llegan."}`
       : `Hola Willy's, quiero un pedido para *RETIRAR*:\n\n*A nombre de:* ${$("pedNom").value.trim()}`;
     const pie = conEnvio
-      ? (E.sinpe ? `\n\n*Pago:* SINPE al ${E.sinpe.numero} (${E.sinpe.titular}). Les mando el comprobante por aquí.` : `\n\nPor favor confírmenme el total, el tiempo y el número de SINPE para pagar.`) + `\nAcepté el costo y las condiciones del envío.`
+      ? (E.sinpe ? `\n\n*Pago:* SINPE al ${E.sinpe.numero}${E.sinpe.titular ? ` (${E.sinpe.titular})` : ""}. Les mando el comprobante por aquí.` : `\n\nPor favor confírmenme el total, el tiempo y el número de SINPE para pagar.`) + `\nAcepté el costo y las condiciones del envío.` + (P ? `\n\n*Seguimiento:* ${urlPed(idPed)}` : "")
       : `\n\nPor favor avísenme a qué hora está listo.`;
     const msg = (prueba ? "*PRUEBA — NO PREPARAR*\n\n" : "") + cab + "\n\n" + car.map(i => `• ${i.cant} x ${i.nombre} — ${col(i.precio * i.cant)}`).join("\n") +
       `\n\nComida: ${col(comida())}\nEmpaque: ${col(E.empaque)}${conEnvio ? `\nEnvío: ${col(E.costo)}` : ""}\n*Total: ${col(total())}*` + (nota ? `\n\n*Nota:* ${nota}` : "") + pie;
@@ -179,6 +191,15 @@ function iniciar() {
   $("pedIr").onclick = e => {
     const f = falta(); enlace();
     if (f) { e.preventDefault(); $("pedMsg").textContent = f[1]; $(f[0]).focus(); return; }
+    if (conEnvio && P) {
+      const nom = $("pedNom").value.trim().replace(/\s+/g, " "), id = idPed;
+      try { localStorage.setItem("willys_pedido", JSON.stringify({ id, codigo: codPed, t: Date.now() })); } catch (err) {}
+      P.crearPedido(id, codPed,
+        { nombre: ((prueba ? "PRUEBA " : "") + nom.split(" ")[0]).slice(0, 40), km: km === null ? null : Math.round(km * 10) / 10, comida: comida(), empaque: E.empaque, envio: E.costo, total: total() },
+        { nombre: nom, telefono: dig($("pedTel").value).slice(-8), direccion: $("pedDir").value.trim(), mapa, items: car.map(i => `${i.cant} x ${i.nombre} — ${col(i.precio * i.cant)}`), nota: $("pedNota").value.trim() }
+      ).then(verUltimo).catch(() => { try { localStorage.removeItem("willys_pedido"); } catch (err) {} });
+      idPed = P.nuevoId(); codPed = P.nuevoCodigo();
+    }
     setTimeout(() => { car = []; $("pedNota").value = ""; $("pedOk").checked = false; elegir(false); ver(false); }, 600);
   };
   pintar();

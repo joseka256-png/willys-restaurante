@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Tu pedido | Willy's</title>
+<link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800\&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.55 Poppins,sans-serif;background:#FFF8F1;color:#141414;padding:18px}
+main{max-width:480px;margin:auto}.logo{height:64px;display:block;margin:0 auto 14px}
+.c{background:#fff;border:1px solid #F1E3D6;border-radius:18px;padding:18px;margin-bottom:14px}
+h1{font-size:1.35rem;line-height:1.25;margin-bottom:6px}h2{font-size:1.05rem;margin-bottom:8px}p{margin-bottom:8px}small,.g{color:#5b5b5b;font-size:.88rem}
+.b{display:block;width:100%;text-align:center;padding:15px;border-radius:12px;border:0;background:#D4550C;color:#fff;font:700 1.02rem Poppins,sans-serif;cursor:pointer;text-decoration:none;margin-top:10px}
+.b.s{background:#fff;color:#141414;border:1.5px solid #d9c6b4}.b.v{background:#1f8f4d}.b:disabled{opacity:.5}
+input{width:100%;padding:13px;border-radius:12px;border:1.5px solid #d9c6b4;font:1.05rem Poppins,sans-serif;margin-bottom:10px}label{font-weight:600;font-size:.9rem}
+.m{font-weight:600;min-height:1.4em;color:#b3261e;margin-top:8px}.h,[hidden]{display:none!important}
+.cod{font-size:2.6rem;font-weight:800;letter-spacing:.2em;text-align:center;color:#D4550C}
+ol{list-style:none}ol li{padding:9px 0 9px 32px;position:relative;color:#8a7a6c}ol li::before{content:"";position:absolute;left:4px;top:14px;width:14px;height:14px;border-radius:50%;border:2px solid #d9c6b4}
+ol li.si{color:#141414;font-weight:600}ol li.si::before{background:#D4550C;border-color:#D4550C}
+</style>
+</head><body><main><img class="logo" src="logo.png" alt="Willy's">
+<div class="c"><h1 id="t" role="status">Buscando tu pedido…</h1><p id="d" class="g"></p></div>
+<div class="c" id="cc" hidden><h2>Código de entrega</h2><div class="cod" id="cod"></div><p class="g">Dáselo al mensajero cuando tengás el pedido en la mano, no antes.</p></div>
+<div class="c" id="cp" hidden><ol id="pasos"></ol></div>
+<a class="b s" id="wa" target="_blank" rel="noopener" href="https://wa.me/50671697874">Escribir a Willy's</a><a class="b s" href="./">Volver al menú</a></main>
+<script type="module">
+import { db, col, ESTADOS } from "./pedidos.js?v=1";
+import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $ = i => document.getElementById(i), id = new URLSearchParams(location.search).get("id") || "";
+const PASOS = ["nuevo", "pagado", "buscando", "asignado", "encamino", "entregado"];
+const NOTA = { nuevo: "Mandá el SINPE y el comprobante por WhatsApp. Empezamos cuando el pago entra.", ausente: "El mensajero llegó, llamó y esperó. Podés retirar tu pedido hoy en Willy's, antes del cierre.", cancelado: "Escribinos por WhatsApp si tenés dudas." };
+let mio = null; try { mio = JSON.parse(localStorage.getItem("willys_pedido")); } catch (e) {}
+const nada = () => { $("t").textContent = "No encontramos ese pedido"; $("d").textContent = "Escribinos por WhatsApp y lo revisamos."; };
+if (!/^[A-Za-z0-9]{20}$/.test(id)) nada();
+else onSnapshot(doc(db, "pedidos", id), s => {
+  if (!s.exists()) return nada();
+  const p = s.data(), e = p.estado === "cerrado" ? (p.resultado || "entregado") : p.estado;
+  $("t").textContent = ESTADOS[e]; $("d").textContent = (NOTA[e] || (p.mensajeroNombre ? `Lo lleva ${p.mensajeroNombre}.` : "")) + ` Total: ${col(p.total)}.`;
+  $("cc").hidden = !["pagado", "buscando", "asignado", "encamino"].includes(e);
+  if (mio?.id === id) $("cod").textContent = mio.codigo; else { $("cod").textContent = "····"; $("cod").nextElementSibling.textContent = "El código se ve en el celular donde hiciste el pedido. Si no lo tenés, pedíselo a Willy's."; }
+  const k = PASOS.indexOf(e); $("cp").hidden = k < 0;
+  $("pasos").innerHTML = PASOS.map((x, i) => `<li class="${i <= k ? "si" : ""}">${ESTADOS[x]}</li>`).join("");
+}, nada);
+</script></body></html>

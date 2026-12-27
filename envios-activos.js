@@ -18,7 +18,8 @@ export const ENVIOS = {
   factorCarretera: 1.3,            // la calle es más larga que la línea recta
   horario: { 1: ["07:00", "15:00"], 2: ["07:00", "15:00"], 3: ["07:00", "15:00"], 4: ["07:00", "15:00"], 5: ["07:00", "15:00"], 6: ["07:00", "15:00"] },  // 0 = domingo (cerrado)
   cierreAntesMin: 45,              // último pedido con envío: 45 min antes de cerrar
-  empaque: 300,                    // PENDIENTE: confirmar si es por pedido o por plato
-  sinpe: null,                     // PENDIENTE: { numero: "0000-0000", titular: "Nombre completo" }
+  empaque: 300,                    // por pedido
+  sinpe: { numero: "7169-7874", titular: "" },   // PENDIENTE: nombre completo del titular
+  mensajeros: true,                // módulo de mensajeros (false = el pedido va solo por WhatsApp)
   soporteWhatsapp: "50686901930"
 };

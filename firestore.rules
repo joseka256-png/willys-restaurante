@@ -83,6 +83,100 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Mensajeros (se crean a mano en la consola: nombre, telefono, activo, disponible) ----------
+    function miMensajero() { return get(/databases/$(database)/documents/mensajeros/$(request.auth.uid)).data; }
+    function esMensajero() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/mensajeros/$(request.auth.uid))
+        && miMensajero().activo == true;
+    }
+    match /mensajeros/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || esStaff());
+      allow list: if esStaff();
+      // El mensajero solo puede encender o apagar su disponibilidad
+      allow update: if request.auth != null && request.auth.uid == uid && resource.data.activo == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disponible'])
+        && request.resource.data.disponible is bool;
+      allow create, delete: if false;
+    }
+
+    // ---------- Pedidos con envío ----------
+    // Montos iguales a los de envios-activos.js y pedidos.js
+    function COSTO_ENVIO() { return 2500; }
+    function PAGO_MENSAJERO() { return 2000; }
+    function EMPAQUE() { return 300; }
+
+    match /pedidos/{id} {
+      // Con el enlace (id de 20 caracteres) se ve el estado. Aquí no hay dirección, teléfono ni código.
+      allow get: if true;
+      allow list: if esStaff() || (esMensajero() && (resource.data.estado == 'buscando' || resource.data.mensajero == request.auth.uid));
+
+      allow create: if id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['nombre','km','comida','empaque','envio','total','pago','estado','mensajero','mensajeroNombre','creado'])
+        && request.resource.data.estado == 'nuevo'
+        && request.resource.data.mensajero == null && request.resource.data.mensajeroNombre == ''
+        && request.resource.data.creado == request.time
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 40
+        && (request.resource.data.km == null || (request.resource.data.km is number && request.resource.data.km >= 0 && request.resource.data.km <= 3))
+        && request.resource.data.comida is int && request.resource.data.comida > 0 && request.resource.data.comida <= 300000
+        && request.resource.data.empaque == EMPAQUE() && request.resource.data.envio == COSTO_ENVIO() && request.resource.data.pago == PAGO_MENSAJERO()
+        && request.resource.data.total == request.resource.data.comida + EMPAQUE() + COSTO_ENVIO()
+        && existsAfter(/databases/$(database)/documents/pedidos/$(id)/privado/datos)
+        && existsAfter(/databases/$(database)/documents/pedidos/$(id)/privado/codigo);
+
+      function cambia(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
+      function de(a, b) { return resource.data.estado == a && request.resource.data.estado == b; }
+
+      // Caja: mueve el pedido, pero no puede cambiar montos ni fechas de creación
+      allow update: if esStaff() && cambia(['estado','mensajero','mensajeroNombre','fin','resultado','pagadoEn','sello'])
+        && !(resource.data.estado in ['cerrado','cancelado'])
+        && ( ((de('nuevo','pagado') || de('pagado','buscando')
+              || (resource.data.estado in ['nuevo','pagado','buscando'] && request.resource.data.estado == 'cancelado')) && cambia(['estado']))
+          || (de('asignado','buscando') && request.resource.data.mensajero == null && request.resource.data.mensajeroNombre == '' && cambia(['estado','mensajero','mensajeroNombre']))
+          || (de('encamino','entregado') && request.resource.data.fin == request.time && cambia(['estado','fin']))
+          || (resource.data.estado in ['entregado','ausente'] && request.resource.data.estado == 'cerrado'
+              && request.resource.data.resultado == resource.data.estado && request.resource.data.pagadoEn == request.time
+              && request.resource.data.sello is int && cambia(['estado','resultado','pagadoEn','sello'])) );
+
+      // Mensajero: tomar uno libre
+      allow update: if esMensajero() && de('buscando','asignado') && resource.data.mensajero == null
+        && request.resource.data.mensajero == request.auth.uid
+        && request.resource.data.mensajeroNombre == miMensajero().nombre
+        && request.resource.data.aceptado == request.time
+        && cambia(['estado','mensajero','mensajeroNombre','aceptado']);
+      // Mensajero: avanzar el suyo
+      allow update: if esMensajero() && resource.data.mensajero == request.auth.uid && (
+           (de('asignado','encamino') && cambia(['estado']))
+        || (de('asignado','buscando') && request.resource.data.mensajero == null && request.resource.data.mensajeroNombre == '' && cambia(['estado','mensajero','mensajeroNombre']))
+        || (de('encamino','encamino') && !('llegada' in resource.data) && request.resource.data.llegada == request.time && cambia(['llegada']))
+        || (de('encamino','ausente') && request.time > resource.data.llegada + duration.value(10, 'm') && request.resource.data.fin == request.time && cambia(['estado','fin']))
+        || (de('encamino','entregado') && request.resource.data.fin == request.time && cambia(['estado','fin','codigoDado'])
+            && request.resource.data.codigoDado == get(/databases/$(database)/documents/pedidos/$(id)/privado/codigo).data.codigo) );
+      allow delete: if false;
+
+      // Dirección, teléfono y platos: la caja, y el mensajero solo mientras lleva el pedido
+      match /privado/datos {
+        allow get: if esStaff() || (esMensajero() && pedido().mensajero == request.auth.uid && pedido().estado in ['asignado','encamino']);
+        allow create: if nuevoPedido()
+          && request.resource.data.keys().hasOnly(['nombre','telefono','direccion','mapa','items','nota'])
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60
+          && request.resource.data.telefono.matches('^[2-8][0-9]{7}$')
+          && request.resource.data.direccion is string && request.resource.data.direccion.size() >= 10 && request.resource.data.direccion.size() <= 300
+          && request.resource.data.mapa is string && request.resource.data.mapa.size() <= 100
+          && request.resource.data.items is list && request.resource.data.items.size() >= 1 && request.resource.data.items.size() <= 60
+          && request.resource.data.nota is string && request.resource.data.nota.size() <= 300;
+        allow update, delete: if false;
+      }
+      // Código de entrega: solo la caja (el cliente lo tiene en su celular)
+      match /privado/codigo {
+        allow get: if esStaff();
+        allow create: if nuevoPedido() && request.resource.data.keys().hasOnly(['codigo']) && request.resource.data.codigo.matches('^[0-9]{4}$');
+        allow update, delete: if false;
+      }
+      function pedido() { return get(/databases/$(database)/documents/pedidos/$(id)).data; }
+      function nuevoPedido() { return !exists(/databases/$(database)/documents/pedidos/$(id)) && existsAfter(/databases/$(database)/documents/pedidos/$(id)); }
+    }
+
     // Todo lo demás: cerrado
     match /{document=**} {
       allow read, write: if false;

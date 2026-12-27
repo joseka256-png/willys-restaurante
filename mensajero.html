@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Mensajeros | Willy's</title>
+<link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800\&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.55 Poppins,sans-serif;background:#FFF8F1;color:#141414;padding:18px}
+main{max-width:480px;margin:auto}.logo{height:64px;display:block;margin:0 auto 14px}
+.c{background:#fff;border:1px solid #F1E3D6;border-radius:18px;padding:18px;margin-bottom:14px}
+h1{font-size:1.35rem;line-height:1.25;margin-bottom:6px}h2{font-size:1.05rem;margin-bottom:8px}p{margin-bottom:8px}small,.g{color:#5b5b5b;font-size:.88rem}
+.b{display:block;width:100%;text-align:center;padding:15px;border-radius:12px;border:0;background:#D4550C;color:#fff;font:700 1.02rem Poppins,sans-serif;cursor:pointer;text-decoration:none;margin-top:10px}
+.b.s{background:#fff;color:#141414;border:1.5px solid #d9c6b4}.b.v{background:#1f8f4d}.b:disabled{opacity:.5}
+input{width:100%;padding:13px;border-radius:12px;border:1.5px solid #d9c6b4;font:1.05rem Poppins,sans-serif;margin-bottom:10px}label{font-weight:600;font-size:.9rem}
+.m{font-weight:600;min-height:1.4em;color:#b3261e;margin-top:8px}.h,[hidden]{display:none!important}
+.cod{font-size:2.6rem;font-weight:800;letter-spacing:.2em;text-align:center;color:#D4550C}
+ol{list-style:none}ol li{padding:9px 0 9px 32px;position:relative;color:#8a7a6c}ol li::before{content:"";position:absolute;left:4px;top:14px;width:14px;height:14px;border-radius:50%;border:2px solid #d9c6b4}
+ol li.si{color:#141414;font-weight:600}ol li.si::before{background:#D4550C;border-color:#D4550C}
+</style>
+</head><body><main><img class="logo" src="logo.png" alt="Willy's">
+<form class="c" id="fl" hidden><h1>Entrada de mensajeros</h1><label for="em">Correo</label><input id="em" type="email" autocomplete="username"><label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password"><button class="b">Entrar</button><p class="m" id="lm" role="alert"></p></form>
+<div id="ap" hidden><div class="c"><h1 id="hola"></h1><p class="g" id="gan"></p><button class="b" id="disp"></button><p class="g" style="margin-top:8px">Dejá esta página abierta para oír los avisos. Con el celular bloqueado, te avisan por WhatsApp.</p></div><p class="m" id="am" role="alert"></p><div id="mios"></div><div id="libres"></div><button class="b s" id="sal">Cerrar sesión</button></div></main>
+<script type="module">
+import { app, db, col, esc, hora, kmTxt, wa, esPrueba, ESTADOS, ESPERA_MIN } from "./pedidos.js?v=1";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { doc, collection, query, where, onSnapshot, getDoc, updateDoc, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $ = i => document.getElementById(i), auth = getAuth(app);
+let yo = null, libres = [], mios = [], datos = {}, vistos = null, audio;
+$("fl").onsubmit = async e => { e.preventDefault(); $("lm").textContent = "Entrando…"; try { await signInWithEmailAndPassword(auth, $("em").value.trim(), $("pw").value); $("pw").value = ""; $("lm").textContent = ""; } catch (x) { $("lm").textContent = "Correo o contraseña incorrectos."; } };
+$("sal").onclick = async () => { try { await updateDoc(doc(db, "mensajeros", yo.uid), { disponible: false }); } catch (e) {} await signOut(auth); location.reload(); };
+addEventListener("pointerdown", () => { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); });
+onAuthStateChanged(auth, async u => {
+  if (!u) { $("fl").hidden = false; return; }
+  let m = null; try { m = await getDoc(doc(db, "mensajeros", u.uid)); } catch (e) {}
+  if (!m?.exists() || !m.data().activo) { await signOut(auth); $("fl").hidden = false; $("lm").textContent = "Este usuario no está autorizado como mensajero."; return; }
+  $("fl").hidden = true; $("ap").hidden = false; yo = { uid: u.uid, ...m.data() }; $("hola").textContent = `Hola, ${yo.nombre}`;
+  let parar = null;
+  onSnapshot(doc(db, "mensajeros", u.uid), s => {
+    yo = { uid: u.uid, ...s.data() }; $("disp").textContent = yo.disponible ? "Estoy disponible · tocá para pausar" : "Ponerme disponible"; $("disp").className = "b " + (yo.disponible ? "v" : "");
+    if (yo.disponible && !parar) parar = onSnapshot(query(collection(db, "pedidos"), where("estado", "==", "buscando")), q => {
+      libres = q.docs.map(d => ({ id: d.id, ...d.data() })); if (vistos && libres.some(p => !vistos.has(p.id))) sonar(); vistos = new Set(libres.map(p => p.id)); pintar(); });
+    if (!yo.disponible && parar) { parar(); parar = null; libres = []; vistos = null; }
+    pintar();
+  });
+  $("disp").onclick = () => { vistos ??= new Set(); updateDoc(doc(db, "mensajeros", u.uid), { disponible: !yo.disponible }).catch(error); };
+  onSnapshot(query(collection(db, "pedidos"), where("mensajero", "==", u.uid)), async q => {
+    mios = q.docs.map(d => ({ id: d.id, ...d.data() })); pintar();
+    for (const p of mios.filter(enCurso)) if (!datos[p.id]) { try { datos[p.id] = (await getDoc(doc(db, "pedidos", p.id, "privado", "datos"))).data(); pintar(); } catch (e) {} }
+  });
+  setInterval(() => mios.some(p => p.llegada && p.estado === "encamino") && !document.activeElement?.matches("input") && pintar(), 15000);
+});
+const enCurso = p => ["asignado", "encamino"].includes(p.estado);
+const error = () => $("am").textContent = "No se pudo guardar. Revisá la conexión e intentá de nuevo.";
+function sonar() { navigator.vibrate?.([300, 150, 300]); try { [0, .3, .6].forEach(t => { const o = audio.createOscillator(); o.frequency.value = 990; o.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .18); }); } catch (e) {} }
+function pintar() {
+  const escrito = $("cd")?.value || "", dia = d => new Date(d - 216e5).toISOString().slice(0, 10), hoy = mios.filter(p => p.fin && !esPrueba(p) && dia(p.fin.toMillis()) === dia(Date.now()));
+  $("gan").textContent = `Hoy: ${hoy.length} envío${hoy.length === 1 ? "" : "s"}, ${col(hoy.reduce((t, p) => t + p.pago, 0))}` + (hoy.some(p => p.estado !== "cerrado") ? ` (${col(hoy.filter(p => p.estado !== "cerrado").reduce((t, p) => t + p.pago, 0))} por cobrar)` : "");
+  $("mios").innerHTML = mios.filter(enCurso).map(p => { const d = datos[p.id] || {}, falta = p.llegada ? Math.ceil(ESPERA_MIN - (Date.now() - p.llegada.toMillis()) / 60000) : null;
+    return `<div class="c"><h2>${ESTADOS[p.estado].replace("tu casa", "la casa")} · ${col(p.pago)}</h2><p><b>${esc(d.nombre || p.nombre)}</b></p><p>${esc(d.direccion || "Cargando dirección…")}</p>${d.nota ? `<p class="g">Nota: ${esc(d.nota)}</p>` : ""}
+    <p class="g">${kmTxt(p.km)} · el pedido ya está pagado, no cobrés nada.</p>${/^https:\/\/maps\.google\.com\//.test(d.mapa || "") ? `<a class="b s" target="_blank" rel="noopener" href="${esc(d.mapa)}">Abrir mapa</a>` : ""}
+    ${d.telefono ? `<a class="b s" href="tel:+506${esc(d.telefono)}">Llamar al ${esc(d.telefono)}</a><a class="b s" target="_blank" rel="noopener" href="${wa(d.telefono, "Hola, soy el mensajero de Willy's y llevo su pedido.")}">WhatsApp al cliente</a>` : ""}
+    ${p.estado === "asignado" ? `<button class="b" data-a="recoge" data-id="${p.id}">Ya recogí el pedido</button><button class="b s" data-a="suelta" data-id="${p.id}">No puedo llevarlo</button>` : `
+      <div style="margin-top:14px"><label for="cd">Código que te da el cliente</label><input id="cd" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"></div><button class="b v" data-a="entrega" data-id="${p.id}">Entregado</button>
+      ${!p.llegada ? `<button class="b s" data-a="llega" data-id="${p.id}">Llegué y no sale nadie</button>` : falta > 0 ? `<p class="g" style="margin-top:10px">Llegaste a las ${hora(p.llegada)}. Llamá al cliente y esperá ${falta} min más.</p>` : `<button class="b s" data-a="ausente" data-id="${p.id}">Nadie recibió: devuelvo el pedido</button>`}`}</div>`; }).join("");
+  if ($("cd")) $("cd").value = escrito;
+  $("libres").innerHTML = !yo.disponible ? "" : libres.map(p => `<div class="c"><h2>Envío disponible · ${col(p.pago)}</h2><p>${kmTxt(p.km)} desde Willy's</p><p class="g">La dirección se ve al aceptar.</p><button class="b" data-a="acepta" data-id="${p.id}">Aceptar envío</button></div>`).join("") || `<div class="c g">No hay envíos esperando.</div>`;
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => accion(b));
+}
+async function accion(b) {
+  const id = b.dataset.id, ref = doc(db, "pedidos", id), a = b.dataset.a; $("am").textContent = ""; b.disabled = true;
+  try {
+    if (a === "acepta") await runTransaction(db, async t => { const s = await t.get(ref); if (s.data().estado !== "buscando") throw new Error("tarde"); t.update(ref, { estado: "asignado", mensajero: yo.uid, mensajeroNombre: yo.nombre, aceptado: serverTimestamp() }); });
+    if (a === "suelta") { await updateDoc(ref, { estado: "buscando", mensajero: null, mensajeroNombre: "" }); delete datos[id]; }
+    if (a === "recoge") await updateDoc(ref, { estado: "encamino" });
+    if (a === "llega") await updateDoc(ref, { llegada: serverTimestamp() });
+    if (a === "ausente") await updateDoc(ref, { estado: "ausente", fin: serverTimestamp() });
+    if (a === "entrega") { const c = $("cd").value.trim(); if (!/^\d{4}$/.test(c)) throw new Error("codigo"); $("cd").value = ""; await updateDoc(ref, { estado: "entregado", codigoDado: c, fin: serverTimestamp() }); }
+  } catch (e) {
+    b.disabled = false;
+    if (e.message === "tarde") $("am").textContent = "Otro mensajero lo tomó primero."; else if (a === "acepta" && e.code === "permission-denied") $("am").textContent = "Ese envío ya no está disponible."; else if (a === "entrega") $("am").textContent = "Ese código no es correcto. Pedíselo de nuevo al cliente."; else error();
+  }
+}
+</script></body></html>
