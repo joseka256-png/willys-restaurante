@@ -21,7 +21,7 @@ export async function iniciar(c) {
     .pd{border:1.5px solid var(--borde);border-radius:16px;padding:16px;margin-bottom:14px;background:#fff}.pd.ya{border-color:var(--naranja);background:#fff7f1}
     .pd-t{display:flex;justify-content:space-between;gap:10px;font-weight:700}.pd-e{font-size:.82rem;font-weight:700;color:var(--naranja-osc)}
     .pd ul{margin:8px 0 8px 18px;font-size:.92rem}.pd p{font-size:.9rem;margin-bottom:6px}.pd .btn{margin-top:8px}.pd-ac{display:flex;gap:8px;flex-wrap:wrap}
-    .pd-ac .btn,.pd-ac a{padding:9px 14px;font-size:.88rem;text-decoration:none}#pCuentas td.n,#pCuentas th.n{text-align:right;white-space:nowrap}</style>`);
+    .pd-ac .btn,.pd-ac a{padding:9px 14px;font-size:.88rem;text-decoration:none}#pCuentas td.n,#pCuentas th.n{text-align:right}#pCuentas thead ~ tbody td,#pCuentas th,#pCuentas td.n{white-space:nowrap}</style>`);
   addEventListener("pointerdown", () => { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); }, { passive: true });
   const h = new Date(Date.now() - 6 * 3600000), mes = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), 1, 6));
   onSnapshot(query(collection(db, "pedidos"), where("creado", ">=", Timestamp.fromDate(mes)), orderBy("creado", "desc")), s => {
