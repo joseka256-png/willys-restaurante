@@ -81,7 +81,7 @@
 <header>
   <div class="bar">
     <img src="logo.png" alt="Willy's">
-    <div class="who"><div id="whoName">Panel del personal</div><a href="./" style="font-size:.8rem;color:var(--naranja);font-weight:600;text-decoration:none">Ver página web →</a><button class="btn ghost hidden" id="btnLogout" style="padding:6px 12px;font-size:.8rem;margin-top:4px">Cerrar sesión</button></div>
+    <div class="who"><div id="whoName">Panel del personal</div><a href="./" style="font-size:.8rem;color:var(--naranja);font-weight:600;text-decoration:none">Ver página web →</a><button class="btn ghost hidden" id="btnLogout" style="padding:6px 12px;font-size:.8rem;margin-top:4px">Cerrar sesión</button> <button class="btn ghost hidden" id="btnClave" style="padding:6px 12px;font-size:.8rem;margin-top:4px">Cambiar contraseña</button></div>
   </div>
 </header>
 
@@ -204,11 +204,21 @@
     <div class="row"><button class="btn" id="mSi">Sí, confirmar</button><button class="btn ghost" id="mNo">Cancelar</button></div>
   </div>
 </div>
+<div class="modal" id="mClave" role="dialog" aria-label="Cambiar contraseña">
+  <form class="modal-box" id="fClave">
+    <h2>Cambiar contraseña</h2>
+    <p>Usuario: <b id="claveUser"></b>. No hace falta la anterior. Anotá la nueva en un lugar seguro.</p>
+    <label for="clave1">Contraseña nueva (mínimo 10 caracteres)</label><input id="clave1" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">
+    <label for="clave2">Escribila otra vez</label><input id="clave2" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+    <div class="msg" id="claveMsg" role="alert"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="claveOk">Guardar</button><button type="button" class="btn ghost" id="claveNo">Cancelar</button></div>
+  </form>
+</div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs,
          runTransaction, serverTimestamp, onSnapshot }
@@ -266,6 +276,21 @@ $("btnOjo").onclick = () => {
 $("lPass").addEventListener("keydown", e => { if (e.key === "Enter") $("btnLogin").click(); });
 $("btnLogout").onclick = () => signOut(auth);
 
+// ---------- cambiar contraseña (Firebase pide haber entrado hace pocos minutos) ----------
+const cerrarClave = () => { $("mClave").classList.remove("show"); $("clave1").value = $("clave2").value = ""; msg($("claveMsg"), ""); };
+$("btnClave").onclick = () => { $("claveUser").textContent = auth.currentUser?.email || ""; $("mClave").classList.add("show"); $("clave1").focus(); };
+$("claveNo").onclick = cerrarClave;
+$("fClave").onsubmit = async e => {
+  e.preventDefault();
+  const a = $("clave1").value;
+  if (a.length < 10) return msg($("claveMsg"), "Usá al menos 10 caracteres.");
+  if (a !== $("clave2").value) return msg($("claveMsg"), "Las dos contraseñas no son iguales.");
+  $("claveOk").disabled = true;
+  try { await updatePassword(auth.currentUser, a); cerrarClave(); toast("✓ Contraseña cambiada"); }
+  catch (x) { msg($("claveMsg"), x.code === "auth/requires-recent-login" ? "Por seguridad, cerrá sesión, volvé a entrar y cambiala de inmediato." : x.code === "auth/weak-password" ? "Esa contraseña es muy débil. Probá otra." : "No se pudo cambiar. Revisá la conexión e intentá de nuevo."); }
+  $("claveOk").disabled = false;
+};
+
 onAuthStateChanged(auth, async user => {
   if (!user) { if (staff) location.reload(); staff = null; mostrar(false); return; }
   try {
@@ -284,6 +309,7 @@ function mostrar(dentro) {
   $("vLogin").classList.toggle("hidden", dentro);
   $("vApp").classList.toggle("hidden", !dentro);
   $("btnLogout").classList.toggle("hidden", !dentro);
+  $("btnClave").classList.toggle("hidden", !dentro);
   if (!dentro) $("whoName").textContent = "Panel del personal";
 }
 
