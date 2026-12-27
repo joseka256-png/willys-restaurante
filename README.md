@@ -13,6 +13,20 @@ Panel del personal: https://joseka256-png.github.io/willys-restaurante/personal.
 | `firebase-config.js` | Configuración de Firebase y reglas del programa (meta, monto mínimo, modo) |
 | `firestore.rules` | Reglas de seguridad de Firestore (copiar en la consola) |
 
+## Pedidos con envío a domicilio
+
+`envios-activos.js` tiene el interruptor (`MODO`): `apagado`, `prueba` o `encendido`, y los datos (costo, radio, horario, SINPE).
+Con `apagado`, la página vuelve a los botones "Pedir" de WhatsApp. El carrito está en `envios.js`.
+
+```mermaid
+flowchart LR
+  A[MODO en envios-activos.js] -->|apagado| B[Página sin carrito]
+  A -->|prueba| C[Solo con ?envio=prueba<br>llega a ISCR Tech]
+  A -->|encendido| D[Todos lo ven<br>llega a Willy's]
+```
+
+Para volver al aviso de mantenimiento: copiar `mantenimiento.html` sobre `index.html`.
+
 ## Cómo funciona la tarjeta
 
 - El cliente se registra con su teléfono (8 dígitos) y nombre. La tarjeta se guarda en `tarjetas/{telefono}`.
