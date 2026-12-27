@@ -25,6 +25,33 @@ flowchart LR
   A -->|encendido| D[Todos lo ven<br>llega a Willy's]
 ```
 
+### Mensajeros
+
+```mermaid
+flowchart LR
+  A[Cliente pide y paga] --> B[Caja: Pago recibido]
+  B --> C[Caja: Buscar mensajero]
+  C --> D{¿Alguien acepta?}
+  D -->|sí| E[Recoge y entrega con código]
+  D -->|no| F[Caja coordina retiro]
+  E --> G[Caja: Mensajero pagado + sello]
+```
+
+| Página | Quién |
+| --- | --- |
+| `personal.html` → Envíos y Cuentas | Caja |
+| `mensajero.html` | Mensajeros |
+| `pedido.html?id=…` | Cliente |
+
+**Activar (una vez):**
+
+1. Firebase → Firestore → Reglas → pegar `firestore.rules` → **Publicar**.
+2. Authentication → Agregar usuario, uno por mensajero. Copiar su UID.
+3. Firestore → Datos → colección `mensajeros` → ID del documento = UID → campos `nombre` (string), `telefono` (string, 8 dígitos), `activo` (boolean, true), `disponible` (boolean, false).
+
+Para quitar a un mensajero: `activo` = false. Para apagar solo este módulo: `mensajeros: false` en `envios-activos.js`.
+Los montos (envío, pago, empaque) están en `envios-activos.js`, `pedidos.js` y `firestore.rules`: deben ser iguales.
+
 Para volver al aviso de mantenimiento: copiar `mantenimiento.html` sobre `index.html`.
 
 ## Cómo funciona la tarjeta
