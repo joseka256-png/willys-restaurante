@@ -27,7 +27,11 @@ export const ESTADOS = {
 
 // ¿Ya se publicaron las reglas nuevas? Si no, el sitio sigue trabajando solo con WhatsApp.
 export async function moduloListo() {
-  try { await getDoc(doc(db, "pedidos", "_revision")); return true; } catch (e) { return false; }
+  for (let i = 0; i < 4; i++) {   // si la conexión tarda, reintenta; sin permiso = reglas viejas
+    try { await getDoc(doc(db, "pedidos", "_revision")); return true; } catch (e) { if (e.code === "permission-denied") return false; }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  return false;
 }
 export const nuevoId = () => doc(collection(db, "pedidos")).id;
 export function nuevoCodigo() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 10000).padStart(4, "0"); }

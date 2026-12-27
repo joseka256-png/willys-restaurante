@@ -103,7 +103,7 @@ function iniciar() {
   const $ = id => document.getElementById(id);
   // Módulo de mensajeros: se activa solo cuando las reglas nuevas están publicadas
   let P = null, idPed = "", codPed = "";
-  if (E.mensajeros) import("./pedidos.js?v=1").then(async m => { if (await m.moduloListo()) { P = m; idPed = P.nuevoId(); codPed = P.nuevoCodigo(); enlace(); verUltimo(); } }).catch(() => {});
+  if (E.mensajeros) import("./pedidos.js?v=2").then(async m => { if (await m.moduloListo()) { P = m; idPed = P.nuevoId(); codPed = P.nuevoCodigo(); enlace(); verUltimo(); } }).catch(() => {});
   const urlPed = id => new URL("pedido.html?id=" + id, location.href).href;
   function verUltimo() {
     let u = null; try { u = JSON.parse(localStorage.getItem("willys_pedido")); } catch (e) {}

@@ -1,5 +1,5 @@
 // Pestañas "Envíos" y "Cuentas" del panel de caja. Un solo botón grande por pedido, según el paso.
-import { db, col, esc, hora, kmTxt, wa, esPrueba, ESTADOS, ISCR, moduloListo } from "./pedidos.js?v=1";
+import { db, col, esc, hora, kmTxt, wa, esPrueba, ESTADOS, ISCR, moduloListo } from "./pedidos.js?v=2";
 import { doc, collection, query, where, orderBy, onSnapshot, getDoc, updateDoc, runTransaction, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);

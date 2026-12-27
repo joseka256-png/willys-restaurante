@@ -18,7 +18,7 @@ ol li.si{color:#141414;font-weight:600}ol li.si::before{background:#D4550C;borde
 <form class="c" id="fl" hidden><h1>Entrada de mensajeros</h1><label for="em">Correo</label><input id="em" type="email" autocomplete="username"><label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password"><button class="b">Entrar</button><p class="m" id="lm" role="alert"></p></form>
 <div id="ap" hidden><div class="c"><h1 id="hola"></h1><p class="g" id="gan"></p><button class="b" id="disp"></button><p class="g" style="margin-top:8px">Dejá esta página abierta para oír los avisos. Con el celular bloqueado, te avisan por WhatsApp.</p></div><p class="m" id="am" role="alert"></p><div id="mios"></div><div id="libres"></div><button class="b s" id="sal">Cerrar sesión</button></div></main>
 <script type="module">
-import { app, db, col, esc, hora, kmTxt, wa, esPrueba, ESTADOS, ESPERA_MIN } from "./pedidos.js?v=1";
+import { app, db, col, esc, hora, kmTxt, wa, esPrueba, ESTADOS, ESPERA_MIN } from "./pedidos.js?v=2";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, collection, query, where, onSnapshot, getDoc, updateDoc, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const $ = i => document.getElementById(i), auth = getAuth(app);

@@ -274,7 +274,7 @@ onAuthStateChanged(auth, async user => {
     staff = { uid: user.uid, email: user.email, nombre: s.data().nombre || user.email };
     $("whoName").textContent = staff.nombre;
     mostrar(true); $("bTel").focus();
-    import("./caja-pedidos.js?v=1").then(m => m.iniciar({ staff, confirmar, toast, LEALTAD })).catch(() => {});
+    import("./caja-pedidos.js?v=2").then(m => m.iniciar({ staff, confirmar, toast, LEALTAD })).catch(() => {});
   } catch (e) {
     await signOut(auth);
     msg($("lMsg"), "Este usuario no está autorizado como personal de Willy's.");
